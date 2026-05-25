@@ -3,14 +3,78 @@ import './App.css';
 
 const SYMBOLS = ['🍒', '🍋', '🍊', '🍇', '⭐', '💎', '7️⃣'];
 const spin = () => SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
+const API = process.env.REACT_APP_API_URL || 'http://localhost:5001';
 
 function App() {
   const [reels, setReels] = useState(['🍒', '🍒', '🍒']);
-  const [credits, setCredits] = useState(100);
+  const [credits, setCredits] = useState(0);
   const [bet, setBet] = useState(10);
   const [message, setMessage] = useState('Good luck, sugar...');
   const [spinning, setSpinning] = useState(false);
   const [leverPulled, setLeverPulled] = useState(false);
+
+  // Auth state
+  const [token, setToken] = useState(localStorage.getItem('token') || null);
+  const [user, setUser] = useState(null);
+  const [authMode, setAuthMode] = useState('login');
+  const [authForm, setAuthForm] = useState({ email: '', password: '', username: '' });
+  const [authError, setAuthError] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+
+  // Fetch user on load if token exists
+  useEffect(() => {
+    if (!token) return;
+    fetch(`${API}/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.user) {
+          setUser(data.user);
+          setCredits(data.user.credits);
+        } else {
+          handleLogout();
+        }
+      })
+      .catch(() => handleLogout());
+  }, [token]);
+
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    setToken(null);
+    setUser(null);
+    setCredits(0);
+  };
+
+  const handleAuth = async () => {
+    setAuthError('');
+    setAuthLoading(true);
+    const endpoint = authMode === 'login' ? '/auth/login' : '/auth/register';
+    const body = authMode === 'login'
+      ? { email: authForm.email, password: authForm.password }
+      : { email: authForm.email, password: authForm.password, username: authForm.username };
+
+    try {
+      const res = await fetch(`${API}${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAuthError(data.error || 'Something went wrong');
+      } else {
+        localStorage.setItem('token', data.token);
+        setToken(data.token);
+        setUser(data.user);
+        setCredits(data.user.credits);
+      }
+    } catch {
+      setAuthError('Could not connect to server');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
 
   const handleSpin = useCallback(() => {
     if (spinning) return;
@@ -22,28 +86,47 @@ function App() {
     setTimeout(() => setLeverPulled(false), 600);
     setSpinning(true);
     setMessage('...');
-    setCredits(prev => prev - bet);
-    setTimeout(() => {
+
+    setTimeout(async () => {
       const newReels = [spin(), spin(), spin()];
       setReels(newReels);
       setSpinning(false);
+
+      let outcome = -bet;
+      let msg = "Swamp took your money, baby.";
+
       if (newReels[0] === newReels[1] && newReels[1] === newReels[2]) {
-        const winAmount = bet * 10;
-        setCredits(prev => prev + winAmount);
-        setMessage(`🔥 JACKPOT BABY! +${winAmount} credits 🔥`);
+        outcome = bet * 10 - bet;
+        msg = `🔥 JACKPOT BABY! +${bet * 10} credits 🔥`;
       } else if (
         newReels[0] === newReels[1] ||
         newReels[1] === newReels[2] ||
         newReels[0] === newReels[2]
       ) {
-        const winAmount = bet * 2;
-        setCredits(prev => prev + winAmount);
-        setMessage(`Not bad, darlin'. +${winAmount} credits`);
-      } else {
-        setMessage("Swamp took your money, baby.");
+        outcome = bet * 2 - bet;
+        msg = `Not bad, darlin'. +${bet * 2} credits`;
+      }
+
+      setMessage(msg);
+
+      // Sync with server
+      try {
+        const res = await fetch(`${API}/game/spin`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ reels: newReels, bet, outcome })
+        });
+        const data = await res.json();
+        if (data.credits !== undefined) setCredits(data.credits);
+      } catch {
+        // fallback to local state if server unreachable
+        setCredits(prev => prev + outcome);
       }
     }, 1000);
-  }, [spinning, credits, bet]);
+  }, [spinning, credits, bet, token]);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -56,8 +139,68 @@ function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleSpin]);
 
+  // Auth screen
+  if (!token || !user) {
+    return (
+      <div className="App">
+        <h1>🎰 LUCKY GATOR</h1>
+        <p className="subtitle">— est. 1989 — bayou's finest —</p>
+        <div className="auth-box">
+          <div className="auth-tabs">
+            <button
+              className={authMode === 'login' ? 'auth-tab active' : 'auth-tab'}
+              onClick={() => { setAuthMode('login'); setAuthError(''); }}
+            >LOGIN</button>
+            <button
+              className={authMode === 'register' ? 'auth-tab active' : 'auth-tab'}
+              onClick={() => { setAuthMode('register'); setAuthError(''); }}
+            >REGISTER</button>
+          </div>
+
+          {authMode === 'register' && (
+            <input
+              className="auth-input"
+              placeholder="Username"
+              value={authForm.username}
+              onChange={e => setAuthForm(f => ({ ...f, username: e.target.value }))}
+            />
+          )}
+          <input
+            className="auth-input"
+            placeholder="Email"
+            type="email"
+            value={authForm.email}
+            onChange={e => setAuthForm(f => ({ ...f, email: e.target.value }))}
+          />
+          <input
+            className="auth-input"
+            placeholder="Password"
+            type="password"
+            value={authForm.password}
+            onChange={e => setAuthForm(f => ({ ...f, password: e.target.value }))}
+          />
+
+          {authError && <p className="auth-error">{authError}</p>}
+
+          <button
+            className="spin-btn"
+            onClick={handleAuth}
+            disabled={authLoading}
+          >
+            {authLoading ? '...' : authMode === 'login' ? 'ENTER THE SWAMP' : 'JOIN THE SWAMP'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Game screen
   return (
     <div className="App">
+      <div className="top-bar">
+        <span className="welcome">👋 {user.username}</span>
+        <button className="logout-btn" onClick={handleLogout}>LOGOUT</button>
+      </div>
       <h1>🎰 LUCKY GATOR</h1>
       <p className="subtitle">— est. 1989 — bayou's finest —</p>
       <div className="credits">💵 {credits} CREDITS</div>
