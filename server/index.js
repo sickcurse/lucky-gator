@@ -7,7 +7,9 @@ const authRoutes = require('./routes/auth');
 const gameRoutes = require('./routes/game');
 
 const app = express();
-app.use(cors());
+app.use(cors({
+  origin: ['https://lucky-gator.vercel.app', 'http://localhost:3000']
+}));
 app.use(express.json());
 
 mongoose.connect(process.env.MONGO_URI)
