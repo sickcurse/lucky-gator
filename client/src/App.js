@@ -21,6 +21,11 @@ function App() {
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
 
+  // Daily bonus state
+  const [bonusAvailable, setBonusAvailable] = useState(false);
+  const [bonusAmount, setBonusAmount] = useState(50);
+  const [bonusLoading, setBonusLoading] = useState(false);
+
   // Fetch user on load if token exists
   useEffect(() => {
     if (!token) return;
@@ -32,6 +37,8 @@ function App() {
         if (data.user) {
           setUser(data.user);
           setCredits(data.user.credits);
+          setBonusAvailable(data.user.bonusAvailable ?? false);
+          setBonusAmount(data.user.bonusAmount ?? 50);
         } else {
           handleLogout();
         }
@@ -44,6 +51,31 @@ function App() {
     setToken(null);
     setUser(null);
     setCredits(0);
+    setBonusAvailable(false);
+  };
+
+  const handleClaimBonus = async () => {
+    if (!bonusAvailable || bonusLoading) return;
+    setBonusLoading(true);
+    try {
+      const res = await fetch(`${API}/game/bonus/claim`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMessage(data.error || 'Bonus unavailable');
+        if (res.status === 409) setBonusAvailable(false);
+      } else {
+        setCredits(data.credits);
+        setBonusAvailable(false);
+        setMessage(`🎁 Daily bonus! +${data.bonusAmount} credits, sugar!`);
+      }
+    } catch {
+      setMessage('Could not claim bonus');
+    } finally {
+      setBonusLoading(false);
+    }
   };
 
   const handleAuth = async () => {
@@ -204,6 +236,19 @@ function App() {
       <h1>🎰 LUCKY GATOR</h1>
       <p className="subtitle">— est. 1989 — bayou's finest —</p>
       <div className="credits">💵 {credits} CREDITS</div>
+      <div className="bonus-section">
+        {bonusAvailable ? (
+          <button
+            className="bonus-btn"
+            onClick={handleClaimBonus}
+            disabled={bonusLoading}
+          >
+            {bonusLoading ? '...' : `🎁 CLAIM DAILY BONUS (+${bonusAmount})`}
+          </button>
+        ) : (
+          <p className="bonus-claimed">Daily bonus claimed — come back tomorrow, sugar.</p>
+        )}
+      </div>
       <div className="machine-wrapper">
         <div className="machine">
           <div className="reels">

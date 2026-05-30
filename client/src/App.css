@@ -110,6 +110,51 @@ h1 {
   background: rgba(0,20,0,0.6);
 }
 
+.bonus-section {
+  margin: -18px 0 24px;
+}
+
+.bonus-btn {
+  font-family: 'Bungee', cursive;
+  font-size: 0.85rem;
+  letter-spacing: 2px;
+  padding: 10px 24px;
+  background: linear-gradient(135deg, #003300, #006600, #003300);
+  color: #FFD700;
+  border: 2px solid #00FF41;
+  border-radius: 6px;
+  cursor: pointer;
+  text-shadow: 0 0 6px rgba(255,215,0,0.5);
+  box-shadow:
+    0 0 12px rgba(0,255,65,0.3),
+    inset 0 0 12px rgba(0,0,0,0.4);
+  transition: all 0.2s;
+  animation: bonusPulse 2s infinite;
+}
+
+@keyframes bonusPulse {
+  0%, 100% { box-shadow: 0 0 12px rgba(0,255,65,0.3); }
+  50% { box-shadow: 0 0 24px rgba(0,255,65,0.6); }
+}
+
+.bonus-btn:hover:not(:disabled) {
+  transform: scale(1.03);
+  background: linear-gradient(135deg, #004400, #008800, #004400);
+}
+
+.bonus-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  animation: none;
+}
+
+.bonus-claimed {
+  color: rgba(255,150,50,0.45);
+  font-size: 0.8rem;
+  letter-spacing: 2px;
+  font-style: italic;
+}
+
 /* Machine + Lever layout */
 .machine-wrapper {
   display: flex;

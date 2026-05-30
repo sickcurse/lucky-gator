@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { createClient } = require('@supabase/supabase-js');
 const requireAuth = require('../middleware/requireAuth');
+const { DAILY_BONUS_AMOUNT, isBonusAvailable } = require('../utils/bonus');
 
 const router = express.Router();
 const supabase = createClient(
@@ -61,12 +62,21 @@ router.post('/login', async (req, res) => {
 router.get('/me', requireAuth, async (req, res) => {
   const { data: user, error } = await supabase
     .from('users')
-    .select('id, email, username, credits')
+    .select('id, email, username, credits, last_bonus_at')
     .eq('id', req.user.id)
     .single();
 
   if (error || !user) return res.status(404).json({ error: 'User not found' });
-  res.json({ user });
+  res.json({
+    user: {
+      id: user.id,
+      email: user.email,
+      username: user.username,
+      credits: user.credits,
+      bonusAvailable: isBonusAvailable(user.last_bonus_at),
+      bonusAmount: DAILY_BONUS_AMOUNT
+    }
+  });
 });
 
 module.exports = router;

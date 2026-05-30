@@ -32,7 +32,7 @@ A full stack slot machine game with user authentication, persistent credits, and
 - 🎲 Every spin logged to MongoDB with reels, bet, and outcome
 - 🎰 Partial match and jackpot detection
 - 🕹️ Lever animation and spacebar support
-- 📱 Responsive bayou-themed UI
+- 🎁 Daily bonus — 50 free credits once per day (UTC)
 
 ---
 
@@ -67,6 +67,7 @@ lucky-gator/
 | POST | `/auth/login` | ✗ | Login and receive JWT |
 | GET | `/auth/me` | ✓ | Get current user |
 | POST | `/game/spin` | ✓ | Log spin, sync credits |
+| POST | `/game/bonus/claim` | ✓ | Claim daily bonus credits |
 | GET | `/game/history` | ✓ | Last 20 spins |
 
 ---
@@ -138,8 +139,15 @@ create table users (
   username      text unique not null,
   password_hash text not null,
   credits       integer not null default 100,
+  last_bonus_at timestamptz,
   created_at    timestamptz default now()
 );
+```
+
+Add the daily bonus column (run once on existing databases):
+
+```sql
+alter table users add column if not exists last_bonus_at timestamptz;
 ```
 
 Row Level Security is enabled — the service role key bypasses it on the backend.
@@ -157,7 +165,7 @@ Row Level Security is enabled — the service role key bypasses it on the backen
 
 - [ ] Spin history page
 - [ ] Leaderboard
-- [ ] Daily bonus credits
+- [x] Daily bonus credits
 - [ ] Symbol-specific multipliers
 - [ ] Jackpot animation
 
